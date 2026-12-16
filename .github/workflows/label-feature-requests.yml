@@ -1,0 +1,42 @@
+name: Label feature requests
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const { owner, repo } = context.repo;
+            const names = (issue.labels || []).map(l => l.name);
+            if (names.includes('bug')) return;
+
+            const title = (issue.title || '').trim();
+            const body = issue.body || '';
+            // The form template adds the "Feature summary" heading to the body.
+            const fromTemplate = body.includes('### Feature summary');
+            const byTitle = /^(\[feature\]|feature request|feature)/i.test(title);
+            const byBody = /feature request/i.test(body);
+            if (!(fromTemplate || byTitle || byBody)) return;
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'needs-triage' });
+            } catch (e) {
+              if (e.status !== 404) throw e;
+              await github.rest.issues.createLabel({
+                owner, repo, name: 'needs-triage', color: 'fbca04',
+                description: 'Needs review by a maintainer',
+              });
+            }
+            await github.rest.issues.addLabels({
+              owner, repo, issue_number: issue.number,
+              labels: ['enhancement', 'needs-triage'],
+            });
