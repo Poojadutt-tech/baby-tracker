@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Baby Tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #fafafa; color: #222; padding: 20px; max-width: 480px; margin: 0 auto; }
+  .since { text-align: center; padding: 24px 0; }
+  .since .label { font-size: 16px; color: #666; }
+  .since .big { font-size: 72px; font-weight: 700; line-height: 1.1; }
+  .hint { text-align: center; font-size: 18px; margin-bottom: 20px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { font-size: 22px; padding: 26px 10px; border: none; border-radius: 16px; background: #e8eefc; color: #222; }
+  button:active { transform: scale(0.97); }
+  .totals { margin-top: 24px; text-align: center; font-size: 18px; }
+  ul { list-style: none; padding: 0; margin-top: 20px; }
+  li { padding: 10px 0; border-bottom: 1px solid #eee; font-size: 16px; }
+</style>
+</head>
+<body>
+  <div class="since">
+    <div class="label">Since last feed</div>
+    <div class="big" id="since">—</div>
+  </div>
+  <div class="hint">Next side: <strong id="side">left</strong></div>
+
+  <div class="buttons">
+    <button data-type="feed" data-side="left">🍼 Feed (L)</button>
+    <button data-type="feed" data-side="right">🍼 Feed (R)</button>
+    <button data-type="feed" data-side="bottle">🍼 Bottle</button>
+    <button data-type="sleep">😴 Sleep</button>
+    <button data-type="diaper" data-kind="wet">💧 Wet</button>
+    <button data-type="diaper" data-kind="dirty">💩 Dirty</button>
+  </div>
+
+  <div class="totals" id="totals"></div>
+  <ul id="log"></ul>
+
+<script src="tracker.js"></script>
+<script>
+  const KEY = "baby-tracker-events";
+  let events = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(events)); }
+
+  function render() {
+    document.getElementById("since").textContent =
+      Tracker.formatDuration(Tracker.timeSinceLast(events, "feed"));
+    document.getElementById("side").textContent = Tracker.nextSide(events);
+    const t = Tracker.todayTotals(events);
+    document.getElementById("totals").textContent =
+      `Today: ${t.feeds} feeds · ${t.sleeps} sleeps · ${t.diapers} diapers`;
+    document.getElementById("log").innerHTML = events.slice(-10).reverse().map(e => {
+      const time = new Date(e.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const extra = e.side || e.kind || "";
+      return `<li>${time} · ${e.type} ${extra}</li>`;
+    }).join("");
+  }
+
+  document.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const details = {};
+      if (btn.dataset.side) details.side = btn.dataset.side;
+      if (btn.dataset.kind) details.kind = btn.dataset.kind;
+      events = Tracker.addEvent(events, btn.dataset.type, details);
+      save();
+      render();
+    });
+  });
+
+  render();
+  setInterval(render, 30000); // keep "since last feed" fresh
+</script>
+</body>
+</html>
